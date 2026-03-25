@@ -1,0 +1,17 @@
+langchain
+langchain-google-genai
+langchain-community
+qdrant-client
+langchain-qdrant
+streamlit
+python-dotenv
+tiktoken
+google-genai
+langchain-core
+langchain-core
+sentence-transformers
+langchain-huggingface
+torch --index-url https://download.pytorch.org/whl/cu121
+transformers
+fastapi
+uvicorn
