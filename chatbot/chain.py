@@ -419,7 +419,98 @@ class WestsideChatbot:
 
         return "irrelevant"
 
+    def is_specific_price_query(self, message: str) -> bool:
+        """Detects if the user is asking for the price of a specific product."""
+        q = message.lower().strip()
+        price_keywords = ["price", "cost", "how much", "rate"]
+        has_price_kw = any(
+            re.search(r"\b" + re.escape(kw) + r"\b", q) for kw in price_keywords
+        )
+
+        # Avoid catching general filter queries like "shirts under 500"
+        is_filtering = re.search(
+            r"(?:under|below|less than|within|max|above|over|more than|between)\s*(?:rs\.?|inr|₹)?\s*(\d+)",
+            q,
+        )
+
+        return has_price_kw and not is_filtering
+
+    def extract_product_name_for_price(self, message: str) -> str:
+        """Simple extraction of product name by stripping price-related keywords."""
+        q = message.lower().strip()
+        # Remove common price question prefixes
+        patterns = [
+            r"what is the (?:price|cost|rate) of (?:the )?",
+            r"what's the (?:price|cost|rate) of (?:the )?",
+            r"price of (?:the )?",
+            r"how much (?:is|does) (?:the )?",
+            r"how much (?:the )?",
+            r"cost of (?:the )?",
+            r"what does (?:the )?",
+            r"rate of (?:the )?",
+            r"how much (?:costs) (?:the )?",
+        ]
+        for p in patterns:
+            q = re.sub(p, "", q)
+
+        # Clean up remaining price keywords and common question words
+        q = re.sub(r"\b(?:price|cost|costs|rate|how much|what is|what's|what|is|the)\b", "", q)
+        # Remove question marks and extra whitespace
+        q = q.replace("?", "").strip()
+        # Final cleanup of multiple spaces
+        q = re.sub(r"\s+", " ", q)
+        return q
+
+    def find_best_product_match(self, product_name: str) -> dict:
+        """Finds the closest matching product in the dataset using simple matching."""
+        if not product_name or len(product_name) < 3:
+            return None
+
+        # 1. Try exact substring match first (highest priority)
+        for p in self.products:
+            if product_name in p.get("title", "").lower():
+                return p
+
+        # 2. Token-based matching
+        best_match = None
+        max_score = 0
+        query_tokens = set(product_name.split())
+
+        for p in self.products:
+            title = p.get("title", "").lower()
+            title_tokens = set(title.split())
+            common = query_tokens.intersection(title_tokens)
+            score = len(common)
+
+            if score > max_score:
+                max_score = score
+                best_match = p
+
+        # Return if at least some tokens matched
+        if max_score > 0:
+            return best_match
+
+        return None
+
     def chat(self, user_message: str) -> dict:
+        # Check for specific price query first
+        if self.is_specific_price_query(user_message):
+            product_name = self.extract_product_name_for_price(user_message)
+            match = self.find_best_product_match(product_name)
+
+            if match:
+                title = match.get("title", "Product")
+                price = int(float(match.get("price", 0)))
+                return {
+                    "message": f"The price of {title} is ₹{price}.",
+                    "products": [],  # Returning empty list to bypass product cards in frontend if they rely on this
+                }
+            else:
+                return {
+                    "message": "I couldn't find a specific product match for that. Could you please clarify the product name?",
+                    "products": [],
+                }
+
         self.update_context(user_message)
         intent = self.classify_intent(user_message)
 
