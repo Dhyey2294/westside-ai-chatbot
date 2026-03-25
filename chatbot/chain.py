@@ -498,7 +498,7 @@ class WestsideChatbot:
         pronouns = [r"\bit\b", r"\bthis\b", r"\bthat\b", r"\bits\b", r"\bthey\b"]
         has_pronoun = any(re.search(p, q) for p in pronouns)
 
-        attributes = ["color", "colour", "size", "brand", "material", "fabric", "stock", "availability"]
+        attributes = ["color", "colour", "size", "sizes", "brand", "material", "fabric", "stock", "availability"]
         has_attr_kw = any(re.search(r"\b" + re.escape(kw) + r"\b", q) for kw in attributes)
 
         # Priority: If we have context, work without pronouns too
@@ -513,7 +513,7 @@ class WestsideChatbot:
         mapping = {
             "color": ["color", "colour", "shade", "hue"],
             "brand": ["brand", "company", "make", "designer"],
-            "size": ["size", "fit", "sizing"],
+            "size": ["size", "sizes", "fit", "sizing"],
             "material": ["material", "fabric", "cloth"],
             "availability": ["stock", "available", "availability"],
         }
@@ -553,6 +553,30 @@ class WestsideChatbot:
                         else:
                             return {
                                 "message": f"This product's {attr_key} is {val}.",
+                                "products": [],
+                            }
+                    elif attr_key == "size":
+                        # HANDLE SIZES Fix
+                        available_sizes = []
+                        if isinstance(product.get("sizes"), list):
+                            available_sizes = [str(s) for s in product["sizes"] if s]
+                        elif isinstance(product.get("variants"), list):
+                            # Extract size from variants where available: true
+                            available_sizes = [
+                                str(v.get("size"))
+                                for v in product["variants"]
+                                if v.get("available") and v.get("size")
+                            ]
+                        
+                        if available_sizes:
+                            if len(available_sizes) == 1:
+                                return {"message": f"This product is available in size {available_sizes[0]}.", "products": []}
+                            else:
+                                sizes_str = ", ".join(available_sizes)
+                                return {"message": f"Available sizes for this product are: {sizes_str}.", "products": []}
+                        else:
+                            return {
+                                "message": "I couldn't find size information for this product.",
                                 "products": [],
                             }
                     else:
