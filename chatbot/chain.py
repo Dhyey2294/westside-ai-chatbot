@@ -498,21 +498,12 @@ class WestsideChatbot:
         pronouns = [r"\bit\b", r"\bthis\b", r"\bthat\b", r"\bits\b", r"\bthey\b"]
         has_pronoun = any(re.search(p, q) for p in pronouns)
 
-        attributes = [
-            "color",
-            "colour",
-            "size",
-            "brand",
-            "material",
-            "fabric",
-            "category",
-            "type",
-            "kind",
-            "stock",
-            "available",
-            "availability",
-        ]
-        has_attr_kw = any(kw in q for kw in attributes)
+        attributes = ["color", "colour", "size", "brand", "material", "fabric", "stock", "availability"]
+        has_attr_kw = any(re.search(r"\b" + re.escape(kw) + r"\b", q) for kw in attributes)
+
+        # Priority: If we have context, work without pronouns too
+        if self.memory.last_referenced_product and has_attr_kw:
+            return True
 
         return has_pronoun and has_attr_kw
 
@@ -520,20 +511,62 @@ class WestsideChatbot:
         """Simple mapping of query keywords to product attributes."""
         q = message.lower().strip()
         mapping = {
-            "color": ["color", "colour", "shade"],
-            "brand": ["brand", "company", "make"],
+            "color": ["color", "colour", "shade", "hue"],
+            "brand": ["brand", "company", "make", "designer"],
             "size": ["size", "fit", "sizing"],
             "material": ["material", "fabric", "cloth"],
-            "category": ["category", "type", "kind"],
             "availability": ["stock", "available", "availability"],
         }
         for attr, keywords in mapping.items():
-            if any(kw in q for kw in keywords):
+            if any(re.search(r"\b" + re.escape(kw) + r"\b", q) for kw in keywords):
                 return attr
         return None
 
     def chat(self, user_message: str) -> dict:
-        # A) Check for specific price query first
+        # 1. Check for attribute follow-up first (PRIORITY: CONVERSATIONAL CONTEXT)
+        if self.is_attribute_followup(user_message):
+            product = self.memory.last_referenced_product
+            if product:
+                attr_key = self.extract_requested_attribute(user_message)
+                if attr_key:
+                    # Map the attr_key to product fields
+                    val = product.get(attr_key)
+                    # Handle specific mappings or extraction if needed
+                    if attr_key == "availability":
+                        val = "In Stock" if product.get("availability") else "Out of Stock"
+                    
+                    if not val and attr_key == "color":
+                        # Try to find color in tags or title
+                        colors = ["black", "white", "blue", "red", "green", "pink", "yellow", "grey", "gray", "brown", "beige", "navy"]
+                        combined = (product.get("title", "") + " " + " ".join(product.get("tags", []))).lower()
+                        for c in colors:
+                            if c in combined:
+                                val = c.capitalize()
+                                break
+                    
+                    if val:
+                        # Specific formatting as requested
+                        if attr_key == "brand":
+                            return {"message": f"This product's brand is {val}.", "products": []}
+                        elif attr_key == "color":
+                            return {"message": f"This product is {val}.", "products": []}
+                        else:
+                            return {
+                                "message": f"This product's {attr_key} is {val}.",
+                                "products": [],
+                            }
+                    else:
+                        return {
+                            "message": f"I couldn't find {attr_key} information for this product.",
+                            "products": [],
+                        }
+            else:
+                return {
+                    "message": "I'm sorry, which product are you referring to? Could you please specify the name?",
+                    "products": [],
+                }
+
+        # 2. Check for specific price query next
         if self.is_specific_price_query(user_message):
             product_name = self.extract_product_name_for_price(user_message)
             match = self.find_best_product_match(product_name)
@@ -549,43 +582,6 @@ class WestsideChatbot:
             else:
                 return {
                     "message": "I couldn't find a specific product match for that. Could you please clarify the product name?",
-                    "products": [],
-                }
-
-        # B) Check for attribute follow-up (CONVERSATIONAL CONTEXT)
-        if self.is_attribute_followup(user_message):
-            product = self.memory.last_referenced_product
-            if product:
-                attr_key = self.extract_requested_attribute(user_message)
-                if attr_key:
-                    # Map the attr_key to product fields (title, price, brand, gender, category, availability, tags, etc.)
-                    val = product.get(attr_key)
-                    # Handle specific mappings if needed
-                    if attr_key == "availability":
-                        val = "In Stock" if product.get("availability") else "Out of Stock"
-                    
-                    if not val and attr_key == "color":
-                        # Try to find color in tags or title
-                        colors = ["black", "white", "blue", "red", "green", "pink", "yellow", "grey", "gray", "brown", "beige", "navy"]
-                        combined = (product.get("title", "") + " " + " ".join(product.get("tags", []))).lower()
-                        for c in colors:
-                            if c in combined:
-                                val = c.capitalize()
-                                break
-                    
-                    if val:
-                        return {
-                            "message": f"This product's {attr_key} is {val}.",
-                            "products": [],
-                        }
-                    else:
-                        return {
-                            "message": f"I'm sorry, I don't have information about the {attr_key} for this product.",
-                            "products": [],
-                        }
-            else:
-                return {
-                    "message": "I'm sorry, which product are you referring to? Could you please specify the name?",
                     "products": [],
                 }
 
