@@ -8,6 +8,7 @@ class ConversationMemory:
         self.last_color = None
         self.last_gender = None
         self.shown_product_ids = set()
+        self.last_referenced_product = None
 
     def add_user_message(self, message: str):
         self.messages.append({"role": "User", "content": message})
@@ -36,6 +37,7 @@ class ConversationMemory:
         self.last_color = None
         self.last_gender = None
         self.shown_product_ids = set()
+        self.last_referenced_product = None
 
     def add_shown_ids(self, product_ids: list):
         for pid in product_ids:
