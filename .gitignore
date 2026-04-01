@@ -1,18 +1,34 @@
-# Node
+# Node (Frontend)
 node_modules/
 dist/
+frontend/dist/
 
-# Python
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python (Backend)
 venv/
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 
-# Env
+# Cache / Test
+.pytest_cache/
+.coverage
+
+# Environment
 .env
 
-# Logs
-*.log
-
-# OS
+# OS Files
 .DS_Store
 Thumbs.db
+
+# IDE / Editor
+.vscode/
+.idea/
+
+# Build / Misc
+build/

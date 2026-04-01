@@ -61,7 +61,7 @@ const ChatWindow = ({ onProductsUpdate, setProductsLoading }) => {
   return (
     <div className="flex flex-col h-full bg-[#FAFAFA] overflow-hidden animate-in fade-in duration-500">
       {/* Header */}
-      <div className="px-4 py-4 md:px-6 md:py-5 flex items-center justify-between bg-transparent sticky top-0 z-10">
+      <div className="px-4 pt-2 pb-4 md:px-6 md:pt-2 md:pb-5 flex items-start justify-between bg-transparent sticky top-0 z-10">
         <div className="flex items-center gap-3">
             <div className={`w-2 h-2 ${isLoading ? 'bg-indigo-500 animate-pulse' : 'bg-green-500'} rounded-full`}></div>
             <h3 className="text-sm font-black text-gray-900 uppercase tracking-tighter">Westside Assistant</h3>
